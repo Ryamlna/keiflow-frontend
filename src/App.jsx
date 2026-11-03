@@ -3,6 +3,7 @@ import Header from './components/Header'
 import Ringkasan from './components/Ringkasan'
 import FormTambah from './components/FormTambah'
 import DaftarPengeluaran from './components/DaftarPengeluaran'
+import TipsHemat from './components/TipsHemat'
 
 export default function App() {
   const [daftarPengeluaran, setDaftarPengeluaran] = useState([]) 
@@ -20,6 +21,7 @@ export default function App() {
       <FormTambah onSimpan={tambahData} />
       
       <DaftarPengeluaran riwayat={daftarPengeluaran} />
+      <TipsHemat />
     </div>
   )
 }
