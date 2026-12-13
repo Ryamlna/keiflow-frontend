@@ -1,20 +1,24 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import Header from './components/Header'
 import Ringkasan from './components/Ringkasan'
 import FormAuth from './components/FormAuth'
 import FormTambah from './components/FormTambah'
 import DaftarPengeluaran from './components/DaftarPengeluaran'
 import TipsHemat from './components/TipsHemat'
+import { hitungTotal, filterPengeluaran } from './utils/pengeluaran'
 
 const API_URL = 'http://localhost:3000'
+const JUMLAH_PER_HALAMAN = 10
 
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem('token'))
   const [namaUser, setNamaUser] = useState(localStorage.getItem('namaUser') || '')
   const [daftarPengeluaran, setDaftarPengeluaran] = useState([])
   const [dataEdit, setDataEdit] = useState(null)
+  const [kataCari, setKataCari] = useState('') 
+  const [kataCariTunda, setKataCariTunda] = useState('')
+  const [jumlahTampil, setJumlahTampil] = useState(JUMLAH_PER_HALAMAN)
 
-  // Dipanggil FormAuth setelah login berhasil
   const handleLogin = (hasil) => {
     localStorage.setItem('token', hasil.accessToken)
     localStorage.setItem('namaUser', hasil.user.nama)
@@ -31,7 +35,6 @@ export default function App() {
     setDataEdit(null)
   }
 
-  // Semua request ke endpoint privat lewat fungsi ini (otomatis bawa token)
   const kirimRequest = async (path, options = {}) => {
     const res = await fetch(API_URL + path, {
       ...options,
@@ -40,14 +43,12 @@ export default function App() {
         Authorization: 'Bearer ' + token,
       },
     })
-    // Token ditolak backend (tidak valid atau kadaluarsa) -> paksa logout
     if (res.status === 401) {
       logout()
     }
     return res
   }
 
-  // Ambil data dari backend setiap kali token ada (setelah login)
   useEffect(() => {
     if (!token) return
     const ambilData = async () => {
@@ -63,12 +64,19 @@ export default function App() {
     ambilData()
   }, [token])
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setKataCariTunda(kataCari)
+      setJumlahTampil(JUMLAH_PER_HALAMAN) 
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [kataCari])
+
   const tampilkanError = (hasil) => {
     const pesan = Array.isArray(hasil.message) ? hasil.message.join('\n') : hasil.message
     alert(pesan)
   }
 
-  // CREATE -> POST
   const tambahData = async (dataBaru) => {
     try {
       const res = await kirimRequest('/pengeluaran', {
@@ -88,7 +96,6 @@ export default function App() {
     }
   }
 
-  // UPDATE -> PATCH
   const ubahData = async (id, dataUbah) => {
     try {
       const res = await kirimRequest(`/pengeluaran/${id}`, {
@@ -109,7 +116,6 @@ export default function App() {
     }
   }
 
-  // DELETE -> DELETE
   const hapusData = async (id) => {
     if (!confirm('Yakin mau hapus data ini?')) return
     try {
@@ -131,7 +137,12 @@ export default function App() {
     return tambahData(data)
   }
 
-  // Belum login -> tampilkan form login saja
+  const hasilFilter = useMemo(
+    () => filterPengeluaran(daftarPengeluaran, kataCariTunda),
+    [daftarPengeluaran, kataCariTunda],
+  )
+  const totalUang = useMemo(() => hitungTotal(daftarPengeluaran), [daftarPengeluaran])
+
   if (!token) {
     return (
       <div style={{ maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif', padding: '20px' }}>
@@ -152,7 +163,7 @@ export default function App() {
         </button>
       </p>
 
-      <Ringkasan totalItem={daftarPengeluaran.length} />
+      <Ringkasan totalItem={daftarPengeluaran.length} totalUang={totalUang} />
 
       <FormTambah
         onSimpan={simpanData}
@@ -160,8 +171,18 @@ export default function App() {
         onBatal={() => setDataEdit(null)}
       />
 
+      <input
+        type="text"
+        placeholder="Cari keperluan..."
+        value={kataCari}
+        onChange={(e) => setKataCari(e.target.value)}
+        style={{ width: '100%', padding: '8px', marginBottom: '15px', boxSizing: 'border-box' }}
+      />
+
       <DaftarPengeluaran
-        riwayat={daftarPengeluaran}
+        riwayat={hasilFilter.slice(0, jumlahTampil)}
+        totalHasil={hasilFilter.length}
+        onTampilLagi={() => setJumlahTampil(jumlahTampil + JUMLAH_PER_HALAMAN)}
         onEdit={(item) => setDataEdit(item)}
         onHapus={hapusData}
       />

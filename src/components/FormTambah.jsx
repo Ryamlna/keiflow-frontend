@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { validasiForm } from '../utils/pengeluaran'
 
 export default function FormTambah({ onSimpan, dataEdit, onBatal }) {
   const [tanggal, setTanggal] = useState('')
@@ -6,7 +7,6 @@ export default function FormTambah({ onSimpan, dataEdit, onBatal }) {
   const [jumlah, setJumlah] = useState('')
   const [kategori, setKategori] = useState('Makan')
 
-  // Saat tombol Edit diklik, isi form dengan data yang mau diubah
   useEffect(() => {
     if (dataEdit) {
       setTanggal(dataEdit.tanggal.slice(0, 10))
@@ -26,19 +26,19 @@ export default function FormTambah({ onSimpan, dataEdit, onBatal }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
 
-    if (!tanggal || !keperluan || !jumlah) {
-      alert('Data Tidak Bisa Kosong')
+    const pesanError = validasiForm({ tanggal, keperluan, jumlah })
+    if (pesanError) {
+      alert(pesanError)
       return
     }
 
     const data = {
       tanggal: tanggal,
       keperluan: keperluan,
-      jumlah: Number(jumlah), // backend minta angka, bukan string
+      jumlah: Number(jumlah), 
       kategori: kategori,
     }
 
-    // Form hanya dikosongkan kalau backend berhasil menyimpan
     const berhasil = await onSimpan(data)
     if (berhasil) {
       kosongkanForm()
